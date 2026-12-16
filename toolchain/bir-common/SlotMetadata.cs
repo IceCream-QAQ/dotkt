@@ -8,6 +8,7 @@ using MessagePack;
 namespace DotKt.Bir;
 
 internal enum DeclarationSlotRole { Ordinary = 0, ExtensionReceiver = 1, ContextParameter = 2 }
+internal enum InlineParameterModifier { None = 0, Crossinline = 1, Noinline = 2 }
 internal enum SlotMetadataTarget { Parameter, Return, Field, Property }
 
 // Source index, never a CLI sequence number. Null denotes the source return.
@@ -42,11 +43,12 @@ internal sealed record SlotMetadata(
     DeclarationSlotRole Role = DeclarationSlotRole.Ordinary,
     int ContextCount = 0,
     bool Bottom = false,
-    bool ReceiverFunction = false)
+    bool ReceiverFunction = false,
+    InlineParameterModifier InlineModifier = InlineParameterModifier.None)
 {
     internal TypeNode? Surface => Exact ?? SuspendFunction ?? Erased;
     internal bool IsEmpty => Surface is null && Role == DeclarationSlotRole.Ordinary
-        && ContextCount == 0 && !Bottom && !ReceiverFunction;
+        && ContextCount == 0 && !Bottom && !ReceiverFunction && InlineModifier == InlineParameterModifier.None;
 }
 
 internal static class SlotMetadataCodec
@@ -54,7 +56,7 @@ internal static class SlotMetadataCodec
     internal const string AttributeName = "DotKt.Runtime.CompilerServices.KotlinSlotMetadataAttribute";
     internal const int CodecArgument = 0;
     private const int Role = 0, Nodes = 1, Exact = 2, SuspendFunction = 3, Erased = 4,
-        ContextCount = 5, Bottom = 6, ReceiverFunction = 7;
+        ContextCount = 5, Bottom = 6, ReceiverFunction = 7, InlineModifier = 8;
     private enum ReferenceKind { Local, Parameter, Return }
     private readonly record struct Reference(ReferenceKind Kind, int Index = 0);
 
@@ -86,7 +88,8 @@ internal static class SlotMetadataCodec
         writer.WriteMapHeader((value.Role != DeclarationSlotRole.Ordinary ? 1 : 0)
             + (nodes is null ? 0 : 1) + (exact.HasValue ? 1 : 0) + (suspend.HasValue ? 1 : 0)
             + (erased.HasValue ? 1 : 0) + (value.ContextCount != 0 ? 1 : 0)
-            + (value.Bottom ? 1 : 0) + (value.ReceiverFunction ? 1 : 0));
+            + (value.Bottom ? 1 : 0) + (value.ReceiverFunction ? 1 : 0)
+            + (value.InlineModifier != InlineParameterModifier.None ? 1 : 0));
         if (value.Role != DeclarationSlotRole.Ordinary) { writer.Write(Role); writer.Write((int)value.Role); }
         if (nodes is not null)
         {
@@ -100,6 +103,7 @@ internal static class SlotMetadataCodec
         if (value.ContextCount != 0) { writer.Write(ContextCount); writer.Write(value.ContextCount); }
         if (value.Bottom) { writer.Write(Bottom); writer.Write(true); }
         if (value.ReceiverFunction) { writer.Write(ReceiverFunction); writer.Write(true); }
+        if (value.InlineModifier != InlineParameterModifier.None) { writer.Write(InlineModifier); writer.Write((int)value.InlineModifier); }
 
         Reference? Intern(TypeNode? type)
         {
@@ -161,10 +165,11 @@ internal static class SlotMetadataCodec
         {
             var reader = new MessagePackReader(BirCarrier.LogicalMessagePack(codec, content));
             var count = reader.ReadMapHeader();
-            if (count is < 1 or > 8) throw new FormatException("invalid field count");
+            if (count is < 1 or > InlineModifier + 1) throw new FormatException("invalid field count");
             TypeNode[]? nodes = null;
             Reference? exact = null, suspend = null, erased = null;
             var role = DeclarationSlotRole.Ordinary;
+            var modifier = InlineParameterModifier.None;
             var contextCount = 0;
             var bottom = false;
             var receiver = false;
@@ -172,7 +177,7 @@ internal static class SlotMetadataCodec
             for (var i = 0; i < count; i++)
             {
                 var key = reader.ReadInt32();
-                if (key is < Role or > ReceiverFunction || (seen & (1 << key)) != 0)
+                if (key is < Role or > InlineModifier || (seen & (1 << key)) != 0)
                     throw new FormatException("unknown or duplicate field");
                 seen |= 1 << key;
                 switch (key)
@@ -197,12 +202,20 @@ internal static class SlotMetadataCodec
                     case ContextCount: contextCount = Positive(ref reader); break;
                     case Bottom: bottom = True(ref reader); break;
                     case ReceiverFunction: receiver = True(ref reader); break;
+                    case InlineModifier:
+                        modifier = reader.ReadInt32() switch
+                        {
+                            1 => InlineParameterModifier.Crossinline,
+                            2 => InlineParameterModifier.Noinline,
+                            _ => throw new FormatException("invalid inline parameter modifier"),
+                        };
+                        break;
                 }
             }
             if (!reader.End) throw new FormatException("trailing data");
             var used = 0;
             SlotSignatureNode? source = null;
-            var result = new SlotMetadata(Resolve(exact), Resolve(suspend), Resolve(erased), role, contextCount, bottom, receiver);
+            var result = new SlotMetadata(Resolve(exact), Resolve(suspend), Resolve(erased), role, contextCount, bottom, receiver, modifier);
             if (nodes is not null)
             {
                 if (used != (1 << nodes.Length) - 1) throw new FormatException("unused local node");
@@ -267,6 +280,10 @@ internal static class SlotMetadataCodec
         if (value.Role is < DeclarationSlotRole.Ordinary or > DeclarationSlotRole.ContextParameter
             || value.Role != DeclarationSlotRole.Ordinary && target != SlotMetadataTarget.Parameter)
             throw new FormatException("declaration role requires a non-return Param");
+        if (value.InlineModifier is < InlineParameterModifier.None or > InlineParameterModifier.Noinline ||
+            value.InlineModifier != InlineParameterModifier.None &&
+            (target != SlotMetadataTarget.Parameter || value.Role != DeclarationSlotRole.Ordinary))
+            throw new FormatException("inline modifier requires a regular value parameter");
         if (value.ContextCount < 0) throw new FormatException("invalid context count");
         if (value.Bottom && (target != SlotMetadataTarget.Return || value.Surface is not null
             || value.ContextCount != 0 || value.ReceiverFunction))

@@ -46,4 +46,8 @@ for line in 6 7; do
 	grep -F "ReadOnlyTopLevelClrFields.kt:$line:" "$work/compiler.log" | grep -Eiq 'val.? cannot be reassigned' \
 		|| die "expected the imported field on line $line to be read-only: $(cat "$work/compiler.log")"
 done
-echo "imported Kotlin reified, annotation target, opt-in, read-only field and DSL scope restrictions enforced"
+for line in 7 12; do
+	grep -F "InlineParameterReturns.kt:$line:" "$work/compiler.log" | grep -Fq "'return' is prohibited here" \
+		|| die "expected the imported inline parameter on line $line to prohibit non-local return: $(cat "$work/compiler.log")"
+done
+echo "imported Kotlin reified, annotation target, opt-in, read-only field, DSL scope and inline parameter restrictions enforced"

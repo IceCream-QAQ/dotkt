@@ -748,6 +748,7 @@ internal sealed record BirPendingSlotMetadata : BirGraphValue
     public OptionalField<int> ContextCount { get; set; }
     public OptionalField<bool> Bottom { get; set; }
     public OptionalField<bool> ReceiverFunction { get; set; }
+    public OptionalField<int> InlineModifier { get; set; }
     public override void VisitOwnTypeFields(Action<string, TypeNode> visit)
     {
         if (Exact.HasValue) { visit("exact", (TypeNode)Exact.Value); }
@@ -880,7 +881,8 @@ internal sealed record BirPendingSlotMetadata : BirGraphValue
             && EqualField(Role, value.Role, (left, right) => EqualityComparer<int>.Default.Equals(left, right))
             && EqualField(ContextCount, value.ContextCount, (left, right) => EqualityComparer<int>.Default.Equals(left, right))
             && EqualField(Bottom, value.Bottom, (left, right) => EqualityComparer<bool>.Default.Equals(left, right))
-            && EqualField(ReceiverFunction, value.ReceiverFunction, (left, right) => EqualityComparer<bool>.Default.Equals(left, right));
+            && EqualField(ReceiverFunction, value.ReceiverFunction, (left, right) => EqualityComparer<bool>.Default.Equals(left, right))
+            && EqualField(InlineModifier, value.InlineModifier, (left, right) => EqualityComparer<int>.Default.Equals(left, right));
     public override void WriteJson(Utf8JsonWriter writer)
     {
         writer.WriteStartObject();
@@ -891,6 +893,7 @@ internal sealed record BirPendingSlotMetadata : BirGraphValue
         WriteOptional(writer, "contextCount", ContextCount, (writer, value) => { writer.WriteNumberValue(value); });
         WriteOptional(writer, "bottom", Bottom, (writer, value) => { writer.WriteBooleanValue(value); });
         WriteOptional(writer, "receiverFunction", ReceiverFunction, (writer, value) => { writer.WriteBooleanValue(value); });
+        WriteOptional(writer, "inlineModifier", InlineModifier, (writer, value) => { writer.WriteNumberValue(value); });
         writer.WriteEndObject();
     }
     public override JsonObject ToDom(Action<BirGraphValue, JsonObject>? projected = null)
@@ -903,6 +906,7 @@ internal sealed record BirPendingSlotMetadata : BirGraphValue
         if (ContextCount.IsPresent) result["contextCount"] = ContextCount.IsNull ? null : JsonValue.Create(ContextCount.Value);
         if (Bottom.IsPresent) result["bottom"] = Bottom.IsNull ? null : JsonValue.Create(Bottom.Value);
         if (ReceiverFunction.IsPresent) result["receiverFunction"] = ReceiverFunction.IsNull ? null : JsonValue.Create(ReceiverFunction.Value);
+        if (InlineModifier.IsPresent) result["inlineModifier"] = InlineModifier.IsNull ? null : JsonValue.Create(InlineModifier.Value);
         projected?.Invoke(this, result);
         return result;
     }

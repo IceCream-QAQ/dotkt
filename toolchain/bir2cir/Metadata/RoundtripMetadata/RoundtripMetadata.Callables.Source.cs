@@ -87,19 +87,30 @@ static partial class RoundtripMetadata
                     parameter.Attrs = RuntimeAttributes(parameter.Attrs);
                     continue;
                 }
-                var context = parameter.Mods.OrDefault()?.Context.OrDefault() == true;
-                var extension = parameter.Mods.OrDefault()?.ExtensionReceiver.OrDefault() == true;
+                var mods = parameter.Mods.OrDefault();
+                var context = mods?.Context.OrDefault() == true;
+                var extension = mods?.ExtensionReceiver.OrDefault() == true;
+                var modifier = (mods?.Crossinline.OrDefault() == true, mods?.Noinline.OrDefault() == true) switch
+                {
+                    (true, true) => throw new InvalidOperationException("Conflicting Kotlin inline parameter modifiers"),
+                    (true, false) => InlineParameterModifier.Crossinline,
+                    (false, true) => InlineParameterModifier.Noinline,
+                    _ => InlineParameterModifier.None,
+                };
                 if (context && extension) throw new InvalidOperationException("Conflicting Kotlin declaration parameter roles");
                 parameter.RoundtripSlot = PrepareSlot(parameter.Type.OrDefault(), parameter.KotlinType,
                     parameter.SuspendFnType, parameter.NullableGeneric, parameter.CtxFnType,
                     context ? DeclarationSlotRole.ContextParameter
-                        : extension ? DeclarationSlotRole.ExtensionReceiver : DeclarationSlotRole.Ordinary);
+                        : extension ? DeclarationSlotRole.ExtensionReceiver : DeclarationSlotRole.Ordinary,
+                    inlineModifier: modifier);
                 parameter.NullableGeneric = default;
                 parameter.KotlinType = default;
                 parameter.CtxFnType = default;
-                if (context)
+                if (context || modifier != InlineParameterModifier.None)
                 {
-                    parameter.Mods.Value.Context = default;
+                    mods.Context = default;
+                    mods.Crossinline = default;
+                    mods.Noinline = default;
                     parameter.Mods = DropEmptyModifiers(parameter.Mods);
                 }
                 if (extension)

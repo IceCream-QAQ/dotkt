@@ -308,6 +308,7 @@ internal static partial class BirGraphJson
         OptionalField<int> field4 = default;
         OptionalField<bool> field5 = default;
         OptionalField<bool> field6 = default;
+        OptionalField<int> field7 = default;
         while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
         {
             Require(reader, JsonTokenType.PropertyName);
@@ -343,6 +344,10 @@ internal static partial class BirGraphJson
                     Seen(ref seen, 1UL << 6);
                     field6 = reader.TokenType == JsonTokenType.Null ? OptionalField<bool>.Null : OptionalField<bool>.Of(reader.GetBoolean());
                     break;
+                case "inlineModifier":
+                    Seen(ref seen, 1UL << 7);
+                    field7 = reader.TokenType == JsonTokenType.Null ? OptionalField<int>.Null : OptionalField<int>.Of(reader.GetInt32());
+                    break;
                 default: throw new FormatException($"Unknown lowering field {key}");
             }
         }
@@ -356,6 +361,7 @@ internal static partial class BirGraphJson
             ContextCount = field4,
             Bottom = field5,
             ReceiverFunction = field6,
+            InlineModifier = field7,
         };
     }
 

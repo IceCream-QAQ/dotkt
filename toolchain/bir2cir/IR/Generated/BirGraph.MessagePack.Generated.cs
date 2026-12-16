@@ -595,6 +595,7 @@ internal static class BirGraphMessagePack<TLayout> where TLayout : IBirLeafLayou
         OptionalField<int> field4 = default;
         OptionalField<bool> field5 = default;
         OptionalField<bool> field6 = default;
+        OptionalField<int> field7 = default;
         for (var index = 0; index < count; index++)
         {
             switch (IrMessagePack.ReadString(ref reader))
@@ -627,6 +628,10 @@ internal static class BirGraphMessagePack<TLayout> where TLayout : IBirLeafLayou
                     Seen(ref seen, 1UL << 6);
                     field6 = reader.TryReadNil() ? OptionalField<bool>.Null : OptionalField<bool>.Of(reader.ReadBoolean());
                     break;
+                case "inlineModifier":
+                    Seen(ref seen, 1UL << 7);
+                    field7 = reader.TryReadNil() ? OptionalField<int>.Null : OptionalField<int>.Of(reader.ReadInt32());
+                    break;
                 default: throw new FormatException();
             }
         }
@@ -640,13 +645,14 @@ internal static class BirGraphMessagePack<TLayout> where TLayout : IBirLeafLayou
             ContextCount = field4,
             Bottom = field5,
             ReceiverFunction = field6,
+            InlineModifier = field7,
         };
     }
 
     internal static void WriteBirPendingSlotMetadata(ref MessagePackWriter writer, BirPendingSlotMetadata value, int depth)
     {
         CheckDepth(depth);
-        writer.WriteMapHeader(0 + (value.Exact.IsPresent ? 1 : 0) + (value.SuspendFunction.IsPresent ? 1 : 0) + (value.Erased.IsPresent ? 1 : 0) + (value.Role.IsPresent ? 1 : 0) + (value.ContextCount.IsPresent ? 1 : 0) + (value.Bottom.IsPresent ? 1 : 0) + (value.ReceiverFunction.IsPresent ? 1 : 0));
+        writer.WriteMapHeader(0 + (value.Exact.IsPresent ? 1 : 0) + (value.SuspendFunction.IsPresent ? 1 : 0) + (value.Erased.IsPresent ? 1 : 0) + (value.Role.IsPresent ? 1 : 0) + (value.ContextCount.IsPresent ? 1 : 0) + (value.Bottom.IsPresent ? 1 : 0) + (value.ReceiverFunction.IsPresent ? 1 : 0) + (value.InlineModifier.IsPresent ? 1 : 0));
         if (value.Exact.IsPresent)
         {
             writer.Write("exact");
@@ -708,6 +714,15 @@ internal static class BirGraphMessagePack<TLayout> where TLayout : IBirLeafLayou
             else
             {
                 writer.Write(value.ReceiverFunction.Value);
+            }
+        }
+        if (value.InlineModifier.IsPresent)
+        {
+            writer.Write("inlineModifier");
+            if (value.InlineModifier.IsNull) writer.WriteNil();
+            else
+            {
+                writer.Write(value.InlineModifier.Value);
             }
         }
     }

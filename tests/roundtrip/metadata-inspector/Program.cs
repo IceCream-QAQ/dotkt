@@ -51,6 +51,10 @@ if (args is ["--klib-function-roles", var rolesDll, var rolesKlib, var inherited
             .ToArray();
     }
     var fragments = Fragments(rolesKlib);
+    // ValueParameter flags in metadata.proto. Keep defaults independent of the lambda modifier.
+    const int declaresDefault = 1 << 1, crossinline = 1 << 2, noinline = 1 << 3;
+    CheckParameters("inlineOwnedReader", crossinline);
+    CheckParameters("deferredValue", 0, 0, noinline, noinline | declaresDefault);
     Check("applyPanel", f => f.ValueParameter.Single().Type, receiver: true, contexts: 0);
     Check("echoReceiver", f => f.ValueParameter.Single().Type, receiver: true, contexts: 0);
     Check("echoReceiver", f => f.ReturnType, receiver: true, contexts: 0);
@@ -74,11 +78,21 @@ if (args is ["--klib-function-roles", var rolesDll, var rolesKlib, var inherited
     Console.WriteLine("Function type roles roundtrip once at each checked Kotlin type position: OK");
     return;
 
-    void Check(string name, Func<Function, DotKt.Klib.Metadata.Type> select, bool receiver, int contexts)
-    {
-        var (fragment, function) = fragments.Where(f => f.Package != null)
+    (PackageFragment Fragment, Function Function) TopLevel(string name) =>
+        fragments.Where(f => f.Package != null)
             .SelectMany(f => f.Package.Function.Select(fn => (Fragment: f, Function: fn)))
             .Single(row => String(row.Fragment, row.Function.Name) == name);
+
+    void CheckParameters(string name, params int[] expected)
+    {
+        var flags = TopLevel(name).Function.ValueParameter
+            .Select(p => p.Flags & (declaresDefault | crossinline | noinline));
+        Require(flags.SequenceEqual(expected), $"{name}: unexpected default or inline parameter flags");
+    }
+
+    void Check(string name, Func<Function, DotKt.Klib.Metadata.Type> select, bool receiver, int contexts)
+    {
+        var (fragment, function) = TopLevel(name);
         CheckRoles(fragment, select(function), receiver, contexts, name);
     }
 

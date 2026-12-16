@@ -70,14 +70,17 @@ static partial class RoundtripMetadata
 
     static OptionalField<BirPendingSlotMetadata> PrepareSlot(TypeNode physical, OptionalField<TypeNode> exact,
         OptionalField<TypeNode> suspend, OptionalField<TypeNode> erased, OptionalField<int> contextCount = default,
-        DeclarationSlotRole role = DeclarationSlotRole.Ordinary, bool bottom = false)
+        DeclarationSlotRole role = DeclarationSlotRole.Ordinary, bool bottom = false,
+        InlineParameterModifier inlineModifier = InlineParameterModifier.None)
     {
         var receiverFunction = HasReceiverFunction(physical);
         if (!exact.HasValue && !suspend.HasValue && !erased.HasValue && !contextCount.HasValue
-            && role == DeclarationSlotRole.Ordinary && !bottom && !receiverFunction) return default;
+            && role == DeclarationSlotRole.Ordinary && !bottom && !receiverFunction
+            && inlineModifier == InlineParameterModifier.None) return default;
         return new BirPendingSlotMetadata {
             Exact = exact, SuspendFunction = suspend, Erased = erased, ContextCount = contextCount,
             Role = role == DeclarationSlotRole.Ordinary ? default : OptionalField<int>.Of((int)role),
+            InlineModifier = inlineModifier == InlineParameterModifier.None ? default : OptionalField<int>.Of((int)inlineModifier),
             Bottom = bottom ? OptionalField<bool>.Of(true) : default,
             ReceiverFunction = receiverFunction ? OptionalField<bool>.Of(true) : default,
         };
@@ -179,7 +182,8 @@ static partial class RoundtripMetadata
             }
         }
         var value = new SlotMetadata(exact, suspend, erased, (DeclarationSlotRole)facts.Role.OrDefault(),
-            contextCount, selected is null && facts.Bottom.OrDefault(), receiver);
+            contextCount, selected is null && facts.Bottom.OrDefault(), receiver,
+            (InlineParameterModifier)facts.InlineModifier.OrDefault());
         return value.IsEmpty ? attrs : Add(attrs, PlacementCarrier(
             SlotMetadataCodec.AttributeName, SlotMetadataCodec.Encode(value, target, source)));
     }

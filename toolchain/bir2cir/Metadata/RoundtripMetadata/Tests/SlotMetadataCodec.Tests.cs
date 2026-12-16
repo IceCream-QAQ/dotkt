@@ -49,6 +49,16 @@ static class SlotMetadataCodecTests
         if (!SlotMetadataCodec.Decode(codec, bottom, result).Bottom)
             throw new InvalidOperationException("Native fallback return lost bottom role");
 
+        foreach (var modifier in new[] { InlineParameterModifier.Crossinline, InlineParameterModifier.Noinline })
+        {
+            var bytes = SlotMetadataCodec.Encode(new(InlineModifier: modifier), parameter);
+            if (SlotMetadataCodec.Decode(codec, bytes, parameter).InlineModifier != modifier)
+                throw new InvalidOperationException("Inline parameter modifier did not round-trip");
+            Reject(bytes, result);
+        }
+        Reject([0x81, 0x08, 0x00], parameter); // explicitly empty modifier
+        Reject([0x81, 0x08, 0x03], parameter); // conflicting modifier values
+        Reject([0x82, 0x00, 0x01, 0x08, 0x01], parameter); // modifier on an extension receiver
         Reject([0x80], parameter); // empty record
         Reject([0x81, 0x02, 0x01], parameter); // missing pool
         Reject([0x82, 0x00, 0x01, 0x00, 0x02], parameter); // contradictory roles

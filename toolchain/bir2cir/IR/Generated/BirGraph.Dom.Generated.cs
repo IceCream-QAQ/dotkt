@@ -155,6 +155,7 @@ internal static class BirGraphDom
                 case "contextCount": break;
                 case "bottom": break;
                 case "receiverFunction": break;
+                case "inlineModifier": break;
                 default: throw new FormatException($"Unprojected {field.Key} on BirPendingSlotMetadata at {source.GetPath()}");
             }
         return new BirPendingSlotMetadata
@@ -166,6 +167,7 @@ internal static class BirGraphDom
             ContextCount = Field<int>(fields, "contextCount", value => value!.GetValue<int>()),
             Bottom = Field<bool>(fields, "bottom", value => value!.GetValue<bool>()),
             ReceiverFunction = Field<bool>(fields, "receiverFunction", value => value!.GetValue<bool>()),
+            InlineModifier = Field<int>(fields, "inlineModifier", value => value!.GetValue<int>()),
         };
     }
 

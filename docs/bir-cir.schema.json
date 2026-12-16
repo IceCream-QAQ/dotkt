@@ -139,7 +139,8 @@
         "suspendFunction": { "$ref": "#/$defs/type", "x-dotkt-frame-role": "FrozenSourceFact" },
         "erased": { "$ref": "#/$defs/type", "x-dotkt-frame-role": "FrozenSourceFact" },
         "role": { "type": "integer" }, "contextCount": { "type": "integer" },
-        "bottom": { "type": "boolean" }, "receiverFunction": { "type": "boolean" }
+        "bottom": { "type": "boolean" }, "receiverFunction": { "type": "boolean" },
+        "inlineModifier": { "type": "integer" }
       }, "additionalProperties": false
     },
     "birInnerConstructorFactory": {

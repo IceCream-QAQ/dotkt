@@ -3626,10 +3626,7 @@ internal sealed partial class AssemblyScanner : IDisposable
             {
                 Name = names.String(string.IsNullOrEmpty(name) ? $"arg{i}" : name),
                 Type = type,
-                Flags = (entry.Row.Attributes & (ParameterAttributes.Optional | ParameterAttributes.HasDefault)) != 0 ||
-                    attrs.Has(entry.Handle, CompilerCarrierCatalog.Default)
-                        ? 1 << 1
-                        : 0,
+                Flags = ParameterFlags(attrs, entry.Handle, entry.Row.Attributes),
             };
             if (attrs.Has(entry.Handle, "System.ParamArrayAttribute", requireTrust: false) &&
                 signatures.ArrayElement(type) is { } element)
@@ -7182,6 +7179,20 @@ internal sealed partial class AssemblyScanner : IDisposable
         (attrs & MethodAttributes.Abstract) != 0 ? 2
         : (attrs & MethodAttributes.Virtual) != 0 && (attrs & MethodAttributes.Final) == 0 ? 1 : 0;
 
+    private static int ParameterFlags(MetadataAttributes attrs, ParameterHandle handle, ParameterAttributes attributes)
+    {
+        // Kotlin metadata.proto value parameters have independent default, crossinline and noinline bits.
+        var hasDefault = (attributes & (ParameterAttributes.Optional | ParameterAttributes.HasDefault)) != 0 ||
+            attrs.Has(handle, CompilerCarrierCatalog.Default);
+        var modifier = attrs.Slot(handle)?.InlineModifier switch
+        {
+            InlineParameterModifier.Crossinline => 1 << 2,
+            InlineParameterModifier.Noinline => 1 << 3,
+            _ => 0,
+        };
+        return (hasDefault ? 1 << 1 : 0) | modifier;
+    }
+
     private IEnumerable<ValueParameter> Parameters(
         MethodDefinitionHandle methodHandle,
         MethodDefinition method,
@@ -7220,13 +7231,11 @@ internal sealed partial class AssemblyScanner : IDisposable
             var projected = semanticTypes is null
                 ? ProjectType(entry.Handle, types[i], methodHandle, names, signatures, context)
                 : ProjectSemanticType(_attrs, entry.Handle, semanticTypes[i], signatures);
-            var flags = (row.Attributes & (ParameterAttributes.Optional | ParameterAttributes.HasDefault)) != 0 ||
-                _attrs.Has(entry.Handle, CompilerCarrierCatalog.Default) ? 1 << 1 : 0;
             var value = new ValueParameter
             {
                 Name = names.String(string.IsNullOrEmpty(name) ? $"arg{i}" : name),
                 Type = projected,
-                Flags = flags,
+                Flags = ParameterFlags(_attrs, entry.Handle, row.Attributes),
             };
             if (_attrs.Has(entry.Handle, "System.ParamArrayAttribute", requireTrust: false) &&
                 signatures.ArrayElement(projected) is { } element)

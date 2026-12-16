@@ -3145,15 +3145,14 @@ internal fun BirEmitter.sourceParameters(params: List<IrValueParameter>, ownerFn
 	}
 	val result = try { valueParams
 		.mapIndexed { valueIdx, it ->
-			// `vararg xs: T` -> mark the param so ilemit stamps [ParamArray] (native .NET varargs; a cross-module
-			// consumer can then call `f(1, 2, 3)`). `context` marks a Kotlin CONTEXT parameter: physically an ordinary
-			// positional parameter, but a consuming Kotlin module must restore it AS a context parameter, else the callee's
-			// SOURCE shape changes at the module boundary (`with(s) { f(1) }` would have to become `f(s, 1)`). bir2cir turns
-			// the flag into the `[KotlinContextParameter]` marker dll2klib reads back. Param nullability rides the `type`
-			// node itself (`{t:nullable,of:...}` from the uniform birType) — the decl-level `nullable` flag is RETIRED.
-			val modifiers = if (it.varargElementType != null || it.kind == IrParameterKind.Context)
+			// Keep the source modifiers on each parameter. Importers need the lambda's own
+			// return restrictions even when the enclosing function is known to be inline.
+			val modifiers = if (it.varargElementType != null || it.kind == IrParameterKind.Context ||
+				it.isNoinline || it.isCrossinline)
 				BirModifiers(isVararg = true.takeIf { _ -> it.varargElementType != null },
-					isContext = true.takeIf { _ -> it.kind == IrParameterKind.Context }) else null
+					isContext = true.takeIf { _ -> it.kind == IrParameterKind.Context },
+					isNoinline = true.takeIf { _ -> it.isNoinline },
+					isCrossinline = true.takeIf { _ -> it.isCrossinline }) else null
 			// TIER 1 — a metadata-representable default -> carry it so ilemit stamps [Optional]+[DefaultParameterValue]
 			// (a C# OR kcc caller can omit the arg; ilemit's EmitDefaultArg fills it from the .NET metadata). A TIER-2
 			// default carries NO `default` field, so the param is emitted REQUIRED (no [Optional]) — a C# caller must
